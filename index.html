@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nic Buddy 💛 v14 Smart Friend</title>
+<style>
+  body { margin:0; font-family:'Nunito',sans-serif; background:linear-gradient(to bottom,#fceaff,#e0f7fa); display:flex; flex-direction:column; height:100vh; }
+  header { background:#ffcc80; text-align:center; padding:15px; font-size:22px; font-weight:bold; color:#4a148c; box-shadow:0 3px 6px rgba(0,0,0,0.2); }
+  #chat-container { flex:1; padding:10px; overflow-y:auto; display:flex; flex-direction:column; }
+  .bubble { max-width:75%; margin:5px 0; padding:10px 15px; border-radius:20px; box-shadow:0 2px 5px rgba(0,0,0,0.2); word-wrap:break-word; animation:fadeIn 0.3s ease-in; }
+  .buddy { align-self:flex-start; background:linear-gradient(to right,#ffecb3,#ffd54f); color:#4a148c; }
+  .user { align-self:flex-end; background:linear-gradient(to right,#b3e5fc,#4fc3f7); color:#0d47a1; }
+  #input-container { display:flex; padding:10px; background:#fff9c4; box-shadow:0 -3px 6px rgba(0,0,0,0.1); align-items:center; }
+  #message-input { flex:1; padding:10px; border-radius:20px; border:1px solid #ccc; outline:none; }
+  #send-btn { margin-left:10px; padding:10px 15px; background:#ffab91; border:none; border-radius:20px; color:white; font-weight:bold; cursor:pointer; }
+  #send-btn:hover { background:#ff7043; }
+  #toggle-read { margin-left:10px; cursor:pointer; font-size:20px; }
+  #widgets { display:flex; flex-wrap:wrap; justify-content:center; padding:15px; perspective:1000px; background:#f3e5f5; overflow-y:auto; max-height:300px; }
+  .widget { width:100px; height:100px; margin:10px; background:#fff; border-radius:15px; text-align:center; box-shadow:0 10px 15px rgba(0,0,0,0.3); cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:bold; font-size:14px; transition: transform 0.4s ease, box-shadow 0.3s ease; }
+  .widget:hover { transform: rotateY(20deg) rotateX(10deg) scale(1.1); box-shadow:0 15px 25px rgba(0,0,0,0.5); }
+  .widget span { display:block; margin-top:5px; font-size:12px; }
+  .notification { position: fixed; bottom:120px; left:50%; transform:translateX(-50%); background:#ffd54f; color:#4a148c; padding:15px 25px; border-radius:25px; box-shadow:0 3px 6px rgba(0,0,0,0.3); display:none; font-weight:bold; z-index:1000; animation:pop 0.3s ease-in-out; }
+  #widget-modal { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#fff; padding:20px; border-radius:20px; box-shadow:0 15px 25px rgba(0,0,0,0.5); display:none; flex-direction:column; align-items:center; z-index:1001; max-width:90%; max-height:80%; overflow-y:auto; text-align:center; }
+  #widget-modal img { width:150px; height:150px; object-fit:contain; margin-bottom:15px; border-radius:15px; }
+  #modal-close { margin-top:10px; padding:8px 15px; background:#ffab91; border:none; border-radius:15px; color:white; font-weight:bold; cursor:pointer; }
+  @keyframes pop { from {transform:translateX(-50%) scale(0);} to {transform:translateX(-50%) scale(1);} }
+  @keyframes fadeIn { from {opacity:0; transform:translateY(10px);} to {opacity:1; transform:translateY(0);} }
+</style>
+</head>
+<body>
+<header>Nic Buddy 💛 v14 Smart Friend</header>
+
+<div id="chat-container"></div>
+
+<div id="widgets">
+  <div class="widget" onclick="openWidget('weight')">🏋️<span>Weight Loss</span></div>
+  <div class="widget" onclick="openWidget('period')">🩸<span>Period</span></div>
+  <div class="widget" onclick="openWidget('water')">💧<span>Water Intake</span></div>
+  <div class="widget" onclick="openWidget('acne')">🌿<span>Acne</span></div>
+  <div class="widget" onclick="openWidget('pigmentation')">🌞<span>Pigmentation</span></div>
+  <div class="widget" onclick="openWidget('bumps')">🌸<span>Bumps</span></div>
+  <div class="widget" onclick="openWidget('skincare')">💆<span>Skincare</span></div>
+  <div class="widget" onclick="openWidget('haircare')">💇<span>Haircare</span></div>
+  <div class="widget" onclick="openWidget('motivation')">💪<span>Motivation</span></div>
+  <div class="widget" onclick="openWidget('study')">📚<span>Study</span></div>
+  <div class="widget" onclick="openWidget('sleep')">🌙<span>Sleep</span></div>
+  <div class="widget" onclick="openWidget('mood')">😊<span>Mood</span></div>
+  <div class="widget" onclick="openWidget('health')">🩺<span>Health</span></div>
+</div>
+
+<div id="input-container">
+  <input type="text" id="message-input" placeholder="Type something..."/>
+  <button id="send-btn" onclick="sendMessage()">Send</button>
+  <span id="toggle-read" onclick="toggleRead()">🔊</span>
+</div>
+
+<div class="notification" id="notification">Hey buddy! Time to focus 💛</div>
+
+<div id="widget-modal">
+  <img id="widget-image" src="" alt="Widget Image"/>
+  <div id="widget-question"></div>
+  <input type="text" id="widget-answer" placeholder="Type your answer..."/>
+  <button onclick="submitWidgetAnswer()">Submit</button>
+  <button id="modal-close" onclick="closeModal()">Close</button>
+</div>
+
+<script>
+let readAloud=false;
+let chatContainer=document.getElementById('chat-container');
+let widgetModal=document.getElementById('widget-modal');
+let widgetQuestion=document.getElementById('widget-question');
+let widgetAnswer=document.getElementById('widget-answer');
+let widgetImage=document.getElementById('widget-image');
+let currentWidget="";
+let widgetMemory={};
+
+// Each widget keeps daily history
+let widgetHistory={
+  weight:[],
+  period:[],
+  water:[],
+  acne:[],
+  pigmentation:[],
+  bumps:[],
+  skincare:[],
+  haircare:[],
+  motivation:[],
+  study:[],
+  sleep:[],
+  mood:[],
+  health:[]
+};
+
+function toggleRead(){ readAloud=!readAloud; alert('Read aloud '+(readAloud?'ON':'OFF')); }
+
+function sendMessage(){
+  let input=document.getElementById('message-input');
+  let text=input.value.trim();
+  if(!text) return;
+  appendBubble(text,'user'); input.value='';
+  setTimeout(()=>{
+    let reply=generateReply(text);
+    appendBubble(reply,'buddy');
+    if(readAloud) speak(reply);
+  },500);
+}
+
+function appendBubble(text,type){
+  let bubble=document.createElement('div');
+  bubble.className='bubble '+type;
+  bubble.innerText=text;
+  chatContainer.appendChild(bubble);
+  chatContainer.scrollTop=chatContainer.scrollHeight;
+}
+
+function speak(text){ let utter=new SpeechSynthesisUtterance(text); speechSynthesis.speak(utter); }
+
+function generateReply(msg){
+  msg=msg.toLowerCase();
+  if(msg.includes('hi')||msg.includes('hello')) return "Hey buddy! 😎 How's your day going?";
+  if(msg.includes('sad')||msg.includes('depressed')) return "I feel you, buddy. You're amazing 💛";
+  if(msg.includes('joke')) return "Haha 😏 That was a good one! Keep joking!";
+  if(msg.includes('motivation')||msg.includes('quote')) return "Believe in yourself! 💪 You are unstoppable!";
+  return "Hmm, interesting! Tell me more 💛";
+}
+
+// Widget modal logic
+function openWidget(widget){
+  currentWidget=widget;
+  let question="", imageSrc="";
+  let dayIndex=widgetHistory[widget].length; // for incremental image
+
+  switch(widget){
+    case 'weight': question="How many minutes did you exercise today?"; imageSrc=`images/weight/day${dayIndex+1}.png`; break;
+    case 'period': question="What day of your cycle are you today?"; imageSrc=`images/period/day${dayIndex+1}.png`; break;
+    case 'water': question="How many glasses of water did you drink today?"; imageSrc=`images/water/day${dayIndex+1}.png`; break;
+    case 'acne': question="Did you follow your acne routine?"; imageSrc=`images/acne/day${dayIndex+1}.png`; break;
+    case 'pigmentation': question="Did you apply pigmentation care today?"; imageSrc=`images/pigmentation/day${dayIndex+1}.png`; break;
+    case 'bumps': question="Any new bumps today?"; imageSrc=`images/bumps/day${dayIndex+1}.png`; break;
+    case 'skincare': question="Did you complete your skincare routine?"; imageSrc=`images/skincare/day${dayIndex+1}.png`; break;
+    case 'haircare': question="Did you do your hair care routine?"; imageSrc=`images/haircare/day${dayIndex+1}.png`; break;
+    case 'motivation': question="Do you want a motivational quote?"; imageSrc=`images/motivation/day${dayIndex+1}.png`; break;
+    case 'study': question="How many hours did you study today?"; imageSrc=`images/study/day${dayIndex+1}.png`; break;
+    case 'sleep': question="How many hours did you sleep last night?"; imageSrc=`images/sleep/day${dayIndex+1}.png`; break;
+    case 'mood': question="How are you feeling today?"; imageSrc=`images/mood/day${dayIndex+1}.png`; break;
+    case 'health': question="Do you want a quick health tip?"; imageSrc=`images/health/day${dayIndex+1}.png`; break;
+  }
+
+  widgetQuestion.innerText=question;
+  widgetImage.src=imageSrc;
+  widgetAnswer.value="";
+  widgetModal.style.display="flex";
+  showNotification(question);
+  if(readAloud) speak(question);
+}
+
+function submitWidgetAnswer(){
+  let answer=widgetAnswer.value.trim();
+  if(!answer) return;
+
+  widgetMemory[currentWidget]=answer;
+  widgetHistory[currentWidget].push(answer); // save to history
+
+  appendBubble("You: "+answer,'user');
+
+  // Smart suggestion based on history
+  let reply="";
+  let lastEntry=answer;
+  switch(currentWidget){
+    case 'weight':
+      let prev=widgetHistory.weight.slice(-2, -1)[0] || 0;
+      reply=`Great! ${answer} minutes today! ${prev ? "You did "+prev+" yesterday, try to increase gradually 💪" : ""}`; break;
+    case 'period':
+      reply=`Tracking day ${widgetHistory.period.length} of your cycle 🩸`; break;
+    case 'water':
+      let prevWater=widgetHistory.water.slice(-2, -1)[0] || 0;
+      reply=`Nice! ${answer} glasses today. ${prevWater ? "Yesterday you had "+prevWater+" glasses, aim for a bit more 💧" : ""}`; break;
+    case 'acne': reply="Consistency helps your skin 🌿"; break;
+    case 'pigmentation': reply="Keep applying daily! Progress takes time 🌞"; break;
+    case 'bumps': reply="Monitor changes and stay consistent 🌸"; break;
+    case 'skincare': reply="Awesome! Daily routine keeps skin glowing 💆"; break;
+    case 'haircare': reply="Great! Healthy hair routine 💇"; break;
+    case 'motivation': reply="Remember: Every small step counts! 💪"; break;
+    case 'study': reply="Good work! Keep focused 📚"; break;
+    case 'sleep': reply="Sleep well helps your body and mind 🌙"; break;
+    case 'mood': reply="Thanks for sharing! Emotions matter 😊"; break;
+    case 'health': reply="Stay hydrated and eat balanced meals 🩺"; break;
+  }
+
+  appendBubble(reply,'buddy');
+  showNotification(reply);
+  if(readAloud) speak(reply);
+  closeModal();
+}
+
+function closeModal(){ widgetModal.style.display="none"; }
+function showNotification(text){
+  let notif=document.getElementById('notification');
+  notif.innerText=text;
+  notif.style.display='block';
+  setTimeout(()=>notif.style.display='none',4000);
+}
+</script>
+</body>
+</html>
